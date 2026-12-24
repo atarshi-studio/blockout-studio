@@ -1,0 +1,65 @@
+title: 两层民宅 · 搜刮点（通用示例）
+cell: 1m
+desc: 演示分层：楼梯在两层同一位置；动线只画在本层。
+
+map 1F:
+  ==================
+  ==================
+  yyyyyyyyyyyyyyyyyy
+  yyKKKKKKL+LLBBBByy
+  yyKKKKKKLLLLBBBByy
+  yyKKKKKKLLLLBBBByy
+  yyKKK+KKLLLLB+BByy
+  yyLLLLLLLLLLLLLLyy
+  yyLLLLLLLLLLLLLLyy
+  yyWWWLLLLLLLS+SSyy
+  yyWW+LLLLLLLSSSSyy
+  yyWWWLLLL+LLSSSSyy
+  yyyyyyyyyyyyyyyyyy
+  yyyyyyyyyyyyyyyyyy
+
+map 2F:
+  .........TTTTTTT..
+  .........TTTTTTT..
+  .........TTTTTTT..
+  ..MMMMMMHHH+DDDD..
+  ..MMMMMMHHHHDDDD..
+  ..MMMMMM+HHHDDDD..
+  ..MMMMMMHHHHD+DD..
+  ..MMMMMMHHHHHHHH..
+  ..NNNNNNHHHHHHHH..
+  ..NNNNNN+HHHS+SS..
+  ..NNNNNNHHHHSSSS..
+  ..NNNNNNHHHHSSSS..
+  ..................
+  ..................
+
+key:
+  =  街道    road
+  y  院子    ground  #E3ECD5
+  L  客厅    room
+  K  厨房    room
+  B  卫生间  room
+  W  储物间  room
+  S  楼梯    zone  #8A7F6E
+  H  走廊    room  #ECE7DD
+  M  主卧    room
+  N  次卧    room
+  D  书房    room
+  T  阳台    zone  #5B86C2
+  +  门      door
+
+marks:
+  in    entry   9,2@1F   down  前门
+  k1    loot    3,4@1F    冰箱
+  w1    loot    3,10@1F   工具箱
+  z1    spawn   14,4@1F   丧尸 ×1
+  back  entry   9,12@1F  down  后门
+  m1    loot    3,4@2F    衣柜
+  d1    poi     14,4@2F   日记（剧情）
+  z2    spawn   4,10@2F   丧尸 ×2
+  1     note    12,1@2F   阳台可跳到院子
+
+routes:
+  进屋 @1F: in > 9,7 > 13,7 > 13,10
+  上楼搜 @2F: 13,10 > 13,7 > 9,7 > 9,5 > 6,5

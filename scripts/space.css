@@ -1,0 +1,37 @@
+#workspace{flex:1;display:flex;min-width:0;min-height:0}
+#modelPanel{display:none;flex:1.25;min-width:0;min-height:0;flex-direction:column;border-left:1px solid var(--line);position:relative}
+body[data-page=split] #modelPanel,body[data-page=space] #modelPanel{display:flex}
+body[data-page=space] #stage,body[data-page=space] main>aside:first-child{display:none}
+body[data-page=split] #stage{min-width:30%}
+#viewer{flex:1;min-height:0}
+#camBar,#modes,.actions{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+#camBar{padding:6px 8px;background:#fff;border-bottom:1px solid var(--line)}
+#camBar select{min-width:88px;max-width:160px;flex:1}
+#camBar button,.areaTools button{font-size:12px;padding:4px 7px}
+#sceneError{position:absolute;bottom:32px;left:10px;right:10px;background:#fff2dc;color:#8d3419;padding:10px;border-radius:6px}
+#dimension{background:#f0f5f4;border-radius:6px;padding:10px;color:#345450;font-size:12px;line-height:1.7}
+#dimension strong{font-size:15px;display:block}
+#dimension button{padding:2px 6px;float:right}
+#share,#guide{border-color:#99b6af;color:#20544d;background:#f5faf9}
+#spaceProps input,#linkWidth{width:78px}
+#modelPanel canvas:focus{outline:none}
+#spaceProps .row{justify-content:space-between;margin:5px 0}
+header input.title{min-width:126px;width:clamp(126px,17vw,310px)}
+header{gap:5px}
+aside{flex:none}
+dialog{width:min(600px,96vw);padding:22px;color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 18px 80px #25272832}
+dialog::backdrop{background:#132a3247}
+dialog h2{margin:0 0 12px;font-size:20px}
+dialog p{line-height:1.85}
+dialog label{display:block;margin:10px 0 4px}
+dialog textarea{width:100%;font:13px/1.5 Consolas,"Microsoft YaHei",monospace;white-space:pre;resize:vertical}
+.dismiss{float:right}
+#presets{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+#presets button{padding:12px;text-align:left;line-height:1.8}
+#presets b{display:block;font-size:15px}
+.bench{background:#eff5f4;padding:9px;color:#23594f;border-radius:5px}
+.bench b{margin-left:6px}
+.actions{margin-top:15px;justify-content:flex-end}
+@media(max-width:1250px){aside{width:194px;padding:7px}aside.right{width:218px;padding:7px}.tools button{font-size:12px;padding:4px}.areaTools button{padding:3px 4px}header button{padding:4px 6px}}
+@media(max-width:1000px){body[data-page=split] #workspace{flex-direction:column}body[data-page=split] #stage{min-height:0}}
+@media(max-width:720px){body[data-page=space] main>aside.right{display:none}body[data-page=split] main>aside:first-child{display:none}#presets{grid-template-columns:1fr}}

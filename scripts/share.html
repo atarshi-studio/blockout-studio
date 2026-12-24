@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:">
+<title>Blockout Studio</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eeede8;color:#272a2b;display:flex;flex-direction:column;height:100dvh;font:14px/1.5 "Microsoft YaHei",sans-serif}
+header,#cams,nav{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+header{padding:10px 14px;background:#fff;border-bottom:1px solid #dedbd2}
+strong{font-size:16px;margin-right:auto}button,select{padding:5px 10px;border:1px solid #d5d5ce;border-radius:5px;background:white;color:inherit;cursor:pointer;font:inherit}
+button:hover{border-color:#616965}button.on{background:#263534;color:white}small{color:#61706e}
+main{display:flex;min-height:0;flex:1}#plan,#model{flex:1;min-width:0;min-height:0}#plan{overflow:auto;padding:12px}#plan svg{display:block;width:100%;height:auto;margin:auto;max-width:1300px}
+footer{padding:8px 14px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:white}footer small{margin-right:auto}select{max-width:12em}
+</style></head>
+<body>
+<header><strong id="name"></strong><nav><button id="two">平面图</button><button id="both">分屏</button><button id="three">3D 灰盒</button></nav><div id="cams"></div></header>
+<main><section id="plan" hidden></section><section id="model"></section></main>
+<footer><small>Blockout Studio · 选择机位或点「1.8m实走」 · WASD 移动 · 鼠标转向 · Esc 返回</small>
+下载 <button id="source">源文本</button><button id="glb">GLB</button><button id="obj">OBJ</button></footer>
+<script>
+/*SCRIPTS*/
+</script>
+<script>
+const content = /*PAYLOAD*/;
+const byId = id => document.getElementById(id);
+byId("name").textContent = content.title || "场景审阅";
+document.title = "Blockout Studio · " + byId("name").textContent;
+byId("plan").innerHTML = content.svg;
+const vp = createViewport(byId("model"), {pick(){}});
+vp.setScene(content.scene);
+if (content.cameras.length) vp.jump(content.cameras[0]);
+bookmarkBar(byId("cams"), vp, () => content.cameras, null, alert);
+const modes = ["two","both","three"];
+function show(id) {
+  if (id === "two") vp.stop();
+  byId("plan").hidden = id === "three";
+  byId("model").hidden = byId("cams").hidden = id === "two";
+  byId("cams").style.display = id === "two" ? "none" : "";
+  modes.forEach(k => byId(k).classList.toggle("on", id === k));
+}
+modes.forEach(k => byId(k).onclick = () => show(k));
+show("three");
+for (const kind of ["source","glb","obj"]) byId(kind).onclick = () => {
+  const data = kind === "source" ? content.source : Uint8Array.from(atob(content[kind]), c=>c.charCodeAt(0));
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([data]));
+  a.download = document.title.replace(/[\\/:*?"<>|]/g, "_") + (kind === "source" ? ".layout.txt" : "."+kind);
+  a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+};
+</script></body></html>

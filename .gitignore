@@ -1,0 +1,8 @@
+__pycache__/
+*.py[cod]
+my-design.layout.txt
+my-design.svg
+*.share.html
+*.glb
+*.obj
+.DS_Store

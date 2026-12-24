@@ -1,0 +1,1213 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Blockout Studio</title>
+<style>
+:root{--bg:#f3f2ee;--panel:#fff;--line:#dedbd2;--ink:#2e2c28;--sub:#6b675e;--acc:#d85a30;--sel:#2f6fb0}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:13px/1.45 'Microsoft YaHei','PingFang SC','Noto Sans SC',sans-serif;height:100vh;display:flex;flex-direction:column;overflow:hidden}
+header{display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+header input.title{font-size:15px;font-weight:700;border:1px solid transparent;padding:3px 6px;border-radius:4px;min-width:260px}
+header input.title:hover,header input.title:focus{border-color:var(--line)}
+header .cell{width:64px}
+button{font:inherit;border:1px solid var(--line);background:#fff;border-radius:5px;padding:4px 10px;cursor:pointer;color:var(--ink)}
+button:hover{border-color:#b9b4a8}
+button.on{background:#2e2c28;color:#fff;border-color:#2e2c28}
+button.primary{background:var(--acc);color:#fff;border-color:var(--acc)}
+button:disabled{opacity:.45;cursor:default}
+input,select,textarea{font:inherit;border:1px solid var(--line);border-radius:4px;padding:3px 6px;background:#fff;color:var(--ink)}
+.spacer{flex:1}
+#status{color:var(--sub);white-space:nowrap}
+main{flex:1;display:flex;min-height:0}
+aside{width:236px;background:var(--panel);border-right:1px solid var(--line);overflow:auto;padding:10px}
+aside.right{border-right:0;border-left:1px solid var(--line);width:260px}
+h3{font-size:12px;color:var(--sub);font-weight:600;margin:12px 0 6px;letter-spacing:.05em}
+h3:first-child{margin-top:0}
+.tools{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.tools button{text-align:left;padding:5px 8px}
+.tools kbd{float:right;color:#a29d92;font:11px Consolas,monospace}
+.tools button.on kbd{color:#ddd}
+.list{display:flex;flex-direction:column;gap:2px}
+.item{display:flex;align-items:center;gap:8px;padding:4px 6px;border-radius:5px;cursor:pointer;border:1px solid transparent}
+.item:hover{background:#f5f4ef}
+.item.on{border-color:var(--sel);background:#eef4fb}
+.item .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item .kd{color:#a29d92;font-size:11px}
+.sw{width:18px;height:16px;border-radius:3px;border:1px solid #0002;flex:none;position:relative}
+.sw.room{border:2px solid #4a463f}
+.sw.zone{border:1.5px dashed #555}
+.sw.door::after{content:"";position:absolute;left:3px;right:3px;top:6px;height:3px;background:#8a5a2b;border-radius:1px}
+.ic{width:18px;height:18px;flex:none}
+.add{margin-top:4px;width:100%;color:var(--sub);border-style:dashed}
+#stage{flex:1;display:flex;flex-direction:column;min-width:0}
+#floors{display:flex;gap:4px;padding:8px 12px 0;flex-wrap:wrap}
+#floors button{border-bottom-left-radius:0;border-bottom-right-radius:0}
+#scroll{flex:1;overflow:auto;padding:12px;position:relative}
+#wrap{position:relative;display:inline-block;background:#fff;box-shadow:0 1px 3px #0002}
+#wrap svg{display:block}
+#ov{position:absolute;left:0;top:0;cursor:crosshair;touch-action:none}
+#hint{padding:6px 12px;color:var(--sub);background:var(--panel);border-top:1px solid var(--line);min-height:30px}
+.field{display:flex;flex-direction:column;gap:3px;margin-bottom:8px}
+.field label{color:var(--sub);font-size:12px}
+.row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.btns{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}
+.danger{color:#b3362b}
+.muted{color:var(--sub);font-size:12px}
+.probs{font-size:12px}
+.probs div{padding:3px 0;border-bottom:1px dashed var(--line)}
+.probs .error{color:#b3362b}
+.sizegrid{display:grid;grid-template-columns:repeat(3,auto);gap:3px;justify-content:start;align-items:center}
+.sizegrid button{padding:2px 6px;font-size:12px}
+#banner{display:none;position:fixed;left:50%;top:56px;transform:translateX(-50%);background:#fff7e0;border:1px solid #e3c770;padding:8px 12px;border-radius:6px;box-shadow:0 2px 8px #0002;z-index:9}
+#toast{position:fixed;left:50%;bottom:44px;transform:translateX(-50%);background:#2e2c28;color:#fff;padding:6px 14px;border-radius:6px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
+#modal{display:none;position:fixed;inset:0;background:#0007;z-index:10;overflow:auto;padding:30px}
+#modal .box{background:#fff;display:inline-block;padding:8px;border-radius:6px}
+#modal .close{position:fixed;right:24px;top:16px}
+</style>
+<link rel="stylesheet" href="/space.css">
+</head>
+<body>
+<header>
+  <input class="title" id="title" title="标题">
+  <span class="muted">每格</span><input class="cell" id="cell" title="一格代表多大，例如 2m">
+  <button id="undo" title="撤销 Ctrl+Z">↶ 撤销</button>
+  <button id="redo" title="重做 Ctrl+Y">↷ 重做</button>
+  <button id="zoomout" title="缩小">－</button><button id="zoomin" title="放大">＋</button>
+  <button id="full" title="带标题和图例的成图">看成图</button>
+  <nav id="modes"><button data-page="plan" class="on">2D</button><button data-page="split">分屏</button><button data-page="space">3D 实走与机位</button></nav>
+  <button id="guide">尺度与入门</button>
+  <span class="spacer"></span>
+  <span id="status">载入中…</span>
+  <button class="primary" id="save" title="Ctrl+S">保存</button>
+  <button id="share" title="下载含图、源文本和 3D 模型的独立网页">分享 HTML</button>
+</header>
+<main>
+  <aside>
+    <h3>工具</h3>
+    <div class="tools" id="tools"></div>
+    <h3>地块（选中后用画笔/方框涂）</h3>
+    <div class="list" id="keys"></div>
+    <button class="add" id="addkey">＋ 新地块类型</button>
+    <h3>标记（选中后点地图放）</h3>
+    <div class="list" id="markkinds"></div>
+    <h3>动线</h3>
+    <div class="list" id="routes"></div>
+    <button class="add" id="addroute">＋ 新动线</button>
+  </aside>
+  <div id="workspace">
+  <div id="stage">
+    <div id="floors"></div>
+    <div id="scroll"><div id="wrap"><div id="map"></div><svg id="ov"></svg></div></div>
+    <div id="hint"></div>
+  </div>
+  <section id="modelPanel">
+    <div id="camBar"></div>
+    <div id="viewer"></div>
+    <div id="sceneError" hidden></div>
+  </section>
+  </div>
+  <aside class="right">
+    <div id="dimension"></div>
+    <div class="btns areaTools"><button id="structures">坡桥 · 远景 · 机位</button><button id="glb">GLB</button><button id="obj">OBJ</button></div>
+    <h3 id="propstitle">属性</h3>
+    <div id="props"></div>
+    <div id="spaceProps"></div>
+    <h3>提醒</h3>
+    <div class="probs" id="probs"><span class="muted">没有</span></div>
+  </aside>
+</main>
+<dialog id="learn">
+  <form method="dialog"><button class="dismiss">关闭 ×</button></form>
+  <h2>从人的尺度开始</h2>
+  <p>选一种起步尺度，再用「方框」画地面。第一条路可以先画成 2 米宽、18 米长，实走约 4 秒。</p>
+  <div id="presets"></div>
+  <p id="estimate"></p>
+  <div class="bench"><b>1.8 m</b> 眼高 <b>1 m</b> 单门 <b>2 m</b> 走廊 <b>4 m</b> 车道 <b>4.5 m/s</b> 实走速度</div>
+  <p>① 左侧选地块，用画笔或方框铺路。房间边界会生墙，用门格开口。<br>
+  ② 右侧调高程，点「坡桥 · 远景 · 机位」连接两层。<br>
+  ③ 分屏里点「1.8m实走」，WASD 移动，鼠标看向，Esc 退出。K 留机位，P 截图。</p>
+  <small>这些是灰盒试画参考值。调整格距会缩放整张图的水平尺寸，世界坐标机位与远景保持原位。</small>
+  <div class="actions"><button id="seeSplit">保持原尺度，去分屏</button><button id="usePreset" class="primary">套用尺度</button></div>
+</dialog>
+<dialog id="sceneForm">
+  <form method="dialog"><button class="dismiss">关闭 ×</button></form>
+  <h2>跨层与远景</h2>
+  <label>连接两端的可走格，可中途切换楼层</label>
+  <div class="row"><select id="linkKind"><option value="ramp">坡道</option><option value="stairs">楼梯</option><option value="bridge">平桥</option></select>
+    宽度 m <input id="linkWidth" type="number" min=".1" step=".1" value="3"><button id="pickEnds">在图上选两端</button></div>
+  <label for="links">坡道、楼梯、平桥 · 格坐标</label><textarea id="links" rows="4" placeholder="ramp: 1,2@1F > 12,2@2F width=3"></textarea>
+  <label for="anchors">远景 · 世界米坐标，只有视觉遮挡</label><textarea id="anchors" rows="4" placeholder="巨塔: cylinder x=500 z=0 floor_y=0 radius=90 height=600"></textarea>
+  <label for="cameras">机位 · 眼点米坐标，朝向与垂直 FOV 用度数</label><textarea id="cameras" rows="4" placeholder="入口: x=2 y=1.8 z=3 yaw=90 pitch=0 fov=60"></textarea>
+  <div id="formError" class="danger"></div>
+  <div class="actions"><button id="applyParts" class="primary">应用到草图</button></div>
+</dialog>
+<div id="banner">源文件在外面被改过了。 <button id="takeext">载入外部版本</button> <button id="keepmine">保留我的</button></div>
+<div id="toast"></div>
+<div id="modal"><button class="close" id="mclose">关闭</button><div class="box" id="mbox"></div></div>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const NS = "http://www.w3.org/2000/svg";
+const KEY_POOL = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789=~+*%&$!?^|-_";
+const MARK_PREFIX = {loot: "s", spawn: "z", vehicle: "v", npc: "c", entry: "e", poi: "p"};
+const TOOLS = [
+  ["move", "选择/拖动", "V"], ["paint", "画笔", "B"], ["rect", "方框", "R"], ["erase", "橡皮", "E"],
+  ["mark", "放标记", "M"], ["route", "画动线", "L"], ["group", "框分组", "G"],
+];
+const HINTS = {
+  move: "拖房间/地块整块挪，拖选中地块的四条边或角点缩放尺寸；拖标记、动线拐点、分组框；点一下看属性，Delete 删除选中。",
+  paint: "按住拖动涂格子。左边选地块类型。",
+  rect: "拖一个方框，整片填成当前地块。",
+  erase: "按住拖动擦成空地。",
+  mark: "点地图放一个标记（左边选类型）；点已有标记可以拖。",
+  route: "点地图加拐点（点在标记上会吸附到标记）；右键删最后一个点；拖拐点可调整。",
+  group: "拖一个方框，框住几块房间算一栋楼/一个分组。",
+};
+
+let S = null;          // static info from server: icons, labels, palettes
+let M = null;          // the model
+let colors = {}, routeColors = [], meta = null, knownMtime = 0;
+let floorIdx = 0, px = 28, tool = "move", brush = null, markKind = "loot", routeIdx = -1;
+let sel = null, drag = null, hover = null, hoverHandle = null;
+let undoStack = [], redoStack = [], dirty = false, renderSeq = 0, renderTimer = null;
+
+// ---------------------------------------------------------------- helpers
+const clone = (o) => JSON.parse(JSON.stringify(o));
+const floor = () => M.floors[floorIdx];
+const fname = () => floor().name;
+const rows = () => floor().rows;
+const W = () => (rows()[0] || "").length;
+const Hh = () => rows().length;
+const keyOf = (ch) => M.key.find((k) => k.ch === ch);
+const kindOf = (ch) => (keyOf(ch) || {}).kind;
+const isEmpty = (ch) => ch === "." || ch === " " || ch === undefined;
+const at = (x, y) => (y >= 0 && y < Hh() && x >= 0 && x < W()) ? rows()[y][x] : undefined;
+function setCell(x, y, ch) {
+  if (x < 0 || y < 0 || x >= W() || y >= Hh()) return false;
+  const r = rows()[y];
+  if (r[x] === ch) return false;
+  rows()[y] = r.slice(0, x) + ch + r.slice(x + 1);
+  return true;
+}
+const onFloor = (it) => (it.floor || M.floors[0].name) === fname();
+function markPos(ref) {
+  if (typeof ref === "string") {
+    const mk = M.marks.find((m) => m.id === ref);
+    return mk && onFloor(mk) ? [mk.x, mk.y] : null;
+  }
+  return ref;
+}
+function toast(t) { const e = $("toast"); e.textContent = t; e.style.opacity = 1; clearTimeout(e._t); e._t = setTimeout(() => e.style.opacity = 0, 1800); }
+function el(tag, attrs = {}, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function iconSvg(kind, size = 18) {
+  return `<svg class="ic" viewBox="0 0 24 24" width="${size}" height="${size}">${S.icons[kind]}</svg>`;
+}
+const escHtml = (s) => String(s).replace(/[&<>"]/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+
+// ---------------------------------------------------------------- undo
+function pushUndo() { undoStack.push(JSON.stringify(M)); if (undoStack.length > 200) undoStack.shift(); redoStack = []; markDirty(); }
+function markDirty() { dirty = true; updateStatus(); }
+function undo() { if (!undoStack.length) return; redoStack.push(JSON.stringify(M)); M = JSON.parse(undoStack.pop()); afterModelSwap(); markDirty(); }
+function redo() { if (!redoStack.length) return; undoStack.push(JSON.stringify(M)); M = JSON.parse(redoStack.pop()); afterModelSwap(); markDirty(); }
+function afterModelSwap() {
+  if (floorIdx >= M.floors.length) floorIdx = 0;
+  if (routeIdx >= M.routes.length) routeIdx = -1;
+  sel = null; renderAll();
+}
+
+// ---------------------------------------------------------------- server
+async function api(path, body) {
+  const r = await fetch(path, body ? {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)} : {});
+  if (!r.ok) throw new Error((await r.json()).error || r.status);
+  return r.json();
+}
+async function loadState(reason) {
+  const st = await api("/api/state");
+  S = st; M = st.model; knownMtime = st.mtime;
+  if (floorIdx >= M.floors.length) floorIdx = 0;
+  if (!brush || !keyOf(brush)) brush = (M.key.find((k) => k.kind === "room") || M.key[0] || {}).ch || null;
+  undoStack = []; redoStack = []; dirty = false; sel = null;
+  document.title = "Blockout Studio · " + st.path.split(/[\\/]/).pop();
+  if (!px || reason === "first") px = autoPx();
+  showProblems(st.problems);
+  renderAll();
+  if (reason === "external") toast("源文件在外面被改过，已重新载入");
+}
+function autoPx() {
+  const avail = $("scroll").clientWidth - 70;
+  return Math.max(12, Math.min(40, Math.floor(avail / Math.max(W(), 1))));
+}
+function scheduleRender(delay = 0) {
+  refreshSpace(delay);
+  clearTimeout(renderTimer);
+  renderTimer = setTimeout(renderMap, delay);
+}
+async function renderMap() {
+  const seq = ++renderSeq;
+  try {
+    const r = await api("/api/render", {model: M, floor: fname(), px});
+    if (seq !== renderSeq) return;
+    $("map").innerHTML = r.svg;
+    meta = r.meta; colors = r.colors; routeColors = r.routeColors;
+    const ov = $("ov");
+    ov.setAttribute("width", meta.width); ov.setAttribute("height", meta.height);
+    ov.setAttribute("viewBox", `0 0 ${meta.width} ${meta.height}`);
+    showProblems(r.problems);
+    renderLists();
+    drawOverlay();
+  } catch (e) { $("status").textContent = "出图失败：" + e.message; }
+}
+async function save() {
+  const saved = JSON.stringify(M);
+  try {
+    const r = await api("/api/save", {model: M, mtime:knownMtime, supportsSpace:true});
+    if (!r.ok) throw new Error(r.error || "保存失败");
+    knownMtime = r.mtime; dirty = JSON.stringify(M) !== saved; updateStatus();
+    showProblems(r.problems);
+    toast(dirty ? "还有新的改动未保存" : "已保存，图也更新了");
+  } catch (e) { toast("保存失败：" + e.message); }
+}
+function updateStatus() {
+  $("status").textContent = (dirty ? "● 有没保存的改动" : "已保存") + `  ·  ${W()}×${Hh()} 格`;
+}
+function showProblems(list) {
+  const box = $("probs");
+  if (!list || !list.length) { box.innerHTML = '<span class="muted">没有</span>'; return; }
+  box.innerHTML = list.map(([lv, , msg]) => `<div class="${lv}">${lv === "error" ? "错误" : "提醒"}：${escHtml(msg)}</div>`).join("");
+}
+setInterval(async () => {
+  try {
+    const r = await api("/api/mtime");
+    if (r.mtime && r.mtime !== knownMtime) {
+      if (!dirty) await loadState("external");
+      else $("banner").style.display = "block";
+    }
+  } catch (e) { $("status").textContent = "和本地服务断开了（终端里的编辑器关了？）"; }
+}, 1500);
+$("takeext").onclick = async () => { $("banner").style.display = "none"; await loadState("external"); };
+$("keepmine").onclick = async () => { $("banner").style.display = "none"; knownMtime = (await api("/api/mtime")).mtime; toast("保存时会覆盖外部版本"); };
+
+// ---------------------------------------------------------------- panels
+function renderAll() {
+  $("title").value = M.title || ""; $("cell").value = M.cell || "";
+  renderTools(); renderFloors(); renderPanels(); updateStatus(); scheduleRender();
+}
+function renderTools() {
+  $("tools").innerHTML = "";
+  for (const [id, name, k] of TOOLS) {
+    const b = document.createElement("button");
+    b.innerHTML = `${name}<kbd>${k}</kbd>`;
+    b.className = tool === id ? "on" : "";
+    b.onclick = () => setTool(id);
+    $("tools").appendChild(b);
+  }
+  $("hint").textContent = HINTS[tool];
+  $("ov").style.cursor = tool === "move" ? "default" : "crosshair";
+}
+function setTool(t) { tool = t; hoverHandle = null; renderTools(); drawOverlay(); }
+function swatch(k) {
+  const c = colors[k.ch] || "#ddd";
+  const op = k.kind === "zone" ? "33" : "";
+  return `<span class="sw ${k.kind}" style="background:${c}${op}"></span>`;
+}
+function renderPanels() { renderLists(); renderProps(); }
+function renderLists() {
+  // keys
+  const keys = $("keys"); keys.innerHTML = "";
+  for (const k of M.key) {
+    const d = document.createElement("div");
+    d.className = "item" + (brush === k.ch && ["paint", "rect"].includes(tool) ? " on" : "") + (sel && sel.type === "key" && sel.ch === k.ch ? " on" : "");
+    d.innerHTML = `${swatch(k)}<span class="nm">${escHtml(k.name)}</span><span class="kd">${S.kindLabel[k.kind]}</span>`;
+    d.onclick = () => { brush = k.ch; if (!["paint", "rect"].includes(tool)) setTool("paint"); select({type: "key", ch: k.ch}); };
+    keys.appendChild(d);
+  }
+  // mark kinds
+  const mk = $("markkinds"); mk.innerHTML = "";
+  for (const kd of S.markKinds) {
+    const d = document.createElement("div");
+    d.className = "item" + (tool === "mark" && markKind === kd ? " on" : "");
+    d.innerHTML = `${iconSvg(kd)}<span class="nm">${S.markLabel[kd]}</span>`;
+    d.onclick = () => { markKind = kd; setTool("mark"); renderPanels(); };
+    mk.appendChild(d);
+  }
+  // routes
+  const rl = $("routes"); rl.innerHTML = "";
+  M.routes.forEach((r, i) => {
+    const d = document.createElement("div");
+    d.className = "item" + (i === routeIdx ? " on" : "");
+    const c = routeColors[i] || "#888";
+    d.innerHTML = `<span class="sw" style="background:${c};height:4px;border:0"></span><span class="nm">${escHtml(r.name)}</span><span class="kd">${escHtml(r.floor || "")}${r.points.length}点</span>`;
+    d.onclick = () => { routeIdx = i; if (!onFloor(r)) { floorIdx = M.floors.findIndex((f) => f.name === r.floor); renderFloors(); scheduleRender(); } setTool("route"); select({type: "route", i}); };
+    rl.appendChild(d);
+  });
+}
+function renderFloors() {
+  const box = $("floors"); box.innerHTML = "";
+  M.floors.forEach((f, i) => {
+    const b = document.createElement("button");
+    b.textContent = f.name || "本层";
+    b.className = i === floorIdx ? "on" : "";
+    b.onclick = () => { floorIdx = i; sel = null; renderFloors(); renderProps(); scheduleRender(); };
+    box.appendChild(b);
+  });
+  const add = document.createElement("button");
+  add.textContent = "＋ 加一层";
+  add.onclick = addFloor;
+  box.appendChild(add);
+}
+
+// ---------------------------------------------------------------- properties
+function select(s) { sel = s; renderProps(); drawOverlay(); }
+function field(label, inputHtml) { return `<div class="field"><label>${label}</label>${inputHtml}</div>`; }
+function kindOptions(cur) { return S.kinds.map((k) => `<option value="${k}" ${k === cur ? "selected" : ""}>${S.kindLabel[k]}</option>`).join(""); }
+// Re-rendering the panel must not steal the caret from a field being typed in.
+function renderProps() {
+  const a = document.activeElement;
+  const id = a && a.id && a.id.startsWith("p_") ? a.id : null;
+  let ss = null, se = null;
+  try { ss = a.selectionStart; se = a.selectionEnd; } catch (e) { /* not a text field */ }
+  renderPropsInner();
+  renderSpaceProps();
+  if (id && $(id) && document.activeElement !== $(id)) {
+    $(id).focus();
+    try { if (ss !== null) $(id).setSelectionRange(ss, se); } catch (e) { /* ignore */ }
+  }
+}
+function renderPropsInner() {
+  const p = $("props");
+  const t = $("propstitle");
+  if (!sel) { t.textContent = "本层 / 整张图"; return renderDocProps(p); }
+  if (sel.type === "key") {
+    const k = keyOf(sel.ch); if (!k) { sel = null; return renderProps(); }
+    t.textContent = "地块";
+    let count = 0, cells = 0;
+    for (const f of M.floors) for (const r of f.rows) for (const c of r) if (c === k.ch) cells++;
+    count = regionsOf(k.ch).length;
+    const curReg = sel.region ? flood(sel.region[0], sel.region[1]) : null;
+    const curBox = curReg && curReg.cells.length ? regionBounds(curReg.cells) : null;
+    const regNote = curBox
+      ? `<div class="muted" style="margin-top:4px">当前块：${curBox.x2 - curBox.x1 + 1}×${curBox.y2 - curBox.y1 + 1} 格（共 ${curReg.cells.length} 格）。选择工具下可拖四条边或角点缩放。</div>`
+      : "";
+    p.innerHTML = field("名字", `<input id="p_name" value="${escHtml(k.name)}">`)
+      + field("类型", `<select id="p_kind">${kindOptions(k.kind)}</select>`)
+      + field("颜色", `<div class="row"><input type="color" id="p_color" value="${colors[k.ch] || "#dddddd"}"><button id="p_autocolor" ${k.color ? "" : "disabled"}>用默认色</button></div>`)
+      + `<div class="muted">这一类在本层 ${count} 块，全图共 ${cells} 格。改名字/类型/颜色会改这一类的所有块。</div>`
+      + regNote
+      + `<div class="btns">${sel.region ? '<button id="p_split">只改这一块（拆成新类型）</button><button id="p_delregion" class="danger">删掉这一块</button>' : ""}`
+      + `<button id="p_delkey" class="danger">删除这一类</button></div>`;
+    $("p_name").oninput = (e) => { snap(); k.name = e.target.value; scheduleRender(250); };
+    $("p_kind").onchange = (e) => { pushUndo(); k.kind = e.target.value; scheduleRender(); };
+    $("p_color").oninput = (e) => { snap(); k.color = e.target.value.toUpperCase(); scheduleRender(120); };
+    $("p_autocolor").onclick = () => { pushUndo(); k.color = null; scheduleRender(); };
+    $("p_delkey").onclick = () => {
+      if (cells && !confirm(`「${k.name}」用在 ${cells} 个格子上，删除后这些格子变成空地。继续？`)) return;
+      pushUndo();
+      for (const f of M.floors) f.rows = f.rows.map((r) => r.split(k.ch).join("."));
+      M.key = M.key.filter((x) => x !== k);
+      if (M.elevation) M.elevation = M.elevation.filter(it => it.ch !== k.ch);
+      if (brush === k.ch) brush = (M.key[0] || {}).ch || null;
+      sel = null; renderAll();
+    };
+    if (sel.region) {
+      $("p_split").onclick = () => splitRegion(sel.region);
+      $("p_delregion").onclick = deleteSelectedRegion;
+    }
+    return;
+  }
+  if (sel.type === "mark") {
+    const mk = M.marks[sel.i]; if (!mk) { sel = null; return renderProps(); }
+    t.textContent = "标记";
+    const kinds = S.markKinds.map((k) => `<option value="${k}" ${k === mk.kind ? "selected" : ""}>${S.markLabel[k]}</option>`).join("");
+    const dirs = [["", "不标方向"], ["up", "朝上"], ["down", "朝下"], ["left", "朝左"], ["right", "朝右"]]
+      .map(([v, n]) => `<option value="${v}" ${v === (mk.dir || "") ? "selected" : ""}>${n}</option>`).join("");
+    p.innerHTML = field("文字", `<input id="p_label" value="${escHtml(mk.label || "")}">`)
+      + field("类型", `<select id="p_mkind">${kinds}</select>`)
+      + (mk.kind === "entry" ? field("箭头方向", `<select id="p_dir">${dirs}</select>`) : "")
+      + field("编号（动线会用它引用这个标记）", `<input id="p_id" value="${escHtml(mk.id)}">`)
+      + `<div class="muted">位置 ${mk.x},${mk.y}${M.floors.length > 1 ? " · " + escHtml(mk.floor) : ""}。拖动时按住 Shift 可停在半格。</div>`
+      + `<div class="btns"><button id="p_del" class="danger">删除标记</button></div>`;
+    $("p_label").oninput = (e) => { snap(); mk.label = e.target.value; scheduleRender(250); };
+    $("p_mkind").onchange = (e) => { pushUndo(); mk.kind = e.target.value; if (mk.kind !== "entry") mk.dir = null; scheduleRender(); renderProps(); };
+    if ($("p_dir")) $("p_dir").onchange = (e) => { pushUndo(); mk.dir = e.target.value || null; scheduleRender(); };
+    $("p_id").onchange = (e) => {
+      const v = e.target.value.replace(/\s/g, "");
+      if (!v || M.marks.some((m) => m !== mk && m.id === v)) { toast("编号不能为空也不能重复"); e.target.value = mk.id; return; }
+      pushUndo();
+      for (const r of M.routes) r.points = r.points.map((pt) => pt === mk.id ? v : pt);
+      mk.id = v; scheduleRender();
+    };
+    $("p_del").onclick = deleteSelection;
+    if (sel.focus) { $("p_label").focus(); sel.focus = false; }
+    return;
+  }
+  if (sel.type === "route") {
+    const r = M.routes[sel.i]; if (!r) { sel = null; return renderProps(); }
+    t.textContent = "动线";
+    p.innerHTML = field("名字", `<input id="p_rname" value="${escHtml(r.name)}">`)
+      + `<div class="row"><label><input type="checkbox" id="p_dashed" ${r.dashed ? "checked" : ""}> 虚线</label>`
+      + `<input type="color" id="p_rcolor" value="${routeColors[sel.i] || "#d85a30"}"></div>`
+      + `<div class="muted" style="margin-top:6px">${r.points.length} 个点。选「画动线」工具后点地图接着加点，右键删最后一个点。</div>`
+      + `<div class="btns"><button id="p_pop">删最后一个点</button><button id="p_rdel" class="danger">删除动线</button></div>`;
+    $("p_rname").oninput = (e) => { snap(); r.name = e.target.value.replace(/[:：>]/g, ""); scheduleRender(250); };
+    $("p_dashed").onchange = (e) => { pushUndo(); r.dashed = e.target.checked; scheduleRender(); };
+    $("p_rcolor").oninput = (e) => { snap(); r.color = e.target.value.toUpperCase(); scheduleRender(120); };
+    $("p_pop").onclick = () => { if (!r.points.length) return; pushUndo(); r.points.pop(); scheduleRender(); renderProps(); };
+    $("p_rdel").onclick = deleteSelection;
+    if (sel.focus) { $("p_rname").focus(); $("p_rname").select(); sel.focus = false; }
+    return;
+  }
+  if (sel.type === "group") {
+    const g = M.groups[sel.i]; if (!g) { sel = null; return renderProps(); }
+    t.textContent = "分组";
+    p.innerHTML = field("名字", `<input id="p_gname" value="${escHtml(g.name)}">`)
+      + `<div class="muted">范围 ${g.x1},${g.y1} – ${g.x2},${g.y2}。拖框线挪动，拖右下角圆点改大小。</div>`
+      + `<div class="btns"><button id="p_gdel" class="danger">删除分组</button></div>`;
+    $("p_gname").oninput = (e) => { snap(); g.name = e.target.value.replace(/[:：]/g, ""); scheduleRender(250); };
+    $("p_gdel").onclick = deleteSelection;
+    if (sel.focus) { $("p_gname").focus(); $("p_gname").select(); sel.focus = false; }
+  }
+}
+// One undo snapshot per burst of typing in a property field.
+let snapTimer = null;
+function snap() { if (!snapTimer) pushUndo(); else markDirty(); clearTimeout(snapTimer); snapTimer = setTimeout(() => snapTimer = null, 800); }
+
+function renderDocProps(p) {
+  const f = floor();
+  p.innerHTML = field("说明（每行一条，出在标题下面）", `<textarea id="p_desc" rows="3">${escHtml((M.desc || []).join("\n"))}</textarea>`)
+    + field("层名", `<input id="p_fname" value="${escHtml(f.name)}" placeholder="只有一层可以不填">`)
+    + `<div class="field"><label>本层大小：${W()} 宽 × ${Hh()} 高（格）</label><div class="sizegrid">
+        <span></span><span><button data-s="top" data-d="1">上 +1</button><button data-s="top" data-d="-1">−1</button></span><span></span>
+        <span><button data-s="left" data-d="1">左 +1</button><button data-s="left" data-d="-1">−1</button></span><span></span>
+        <span><button data-s="right" data-d="1">右 +1</button><button data-s="right" data-d="-1">−1</button></span>
+        <span></span><span><button data-s="bottom" data-d="1">下 +1</button><button data-s="bottom" data-d="-1">−1</button></span><span></span>
+      </div></div>`
+    + (M.floors.length > 1 ? `<div class="btns"><button id="p_fdel" class="danger">删除本层</button></div>` : "")
+    + `<div class="muted" style="margin-top:8px">点地图上的东西看它的属性。</div>`;
+  $("p_desc").oninput = (e) => { snap(); M.desc = e.target.value.split("\n").map((s) => s.trim()).filter(Boolean); scheduleRender(400); };
+  $("p_fname").onchange = (e) => renameFloor(e.target.value);
+  p.querySelectorAll("[data-s]").forEach((b) => b.onclick = () => resize(b.dataset.s, +b.dataset.d));
+  if ($("p_fdel")) $("p_fdel").onclick = () => {
+    if (!confirm(`删除「${f.name}」和它上面的标记、动线、分组与跨层连接？`)) return;
+    pushUndo();
+    const n = f.name;
+    M.marks = M.marks.filter((m) => m.floor !== n);
+    M.routes = M.routes.filter((r) => r.floor !== n);
+    M.groups = M.groups.filter((g) => g.floor !== n);
+    if (M.links) M.links = M.links.filter(l => l.a[2] !== n && l.b[2] !== n);
+    if (M.elevation) M.elevation = M.elevation.filter(it => it.floor !== n);
+    M.floors.splice(floorIdx, 1); floorIdx = 0; routeIdx = -1;
+    if (M.floors.length === 1) { /* keep its name */ }
+    renderAll();
+  };
+}
+
+// ---------------------------------------------------------------- floors & size
+function renameFloor(v) {
+  v = v.replace(/[\s:：@]/g, "");
+  const old = fname();
+  if (v === old) return;
+  if (!v && M.floors.length > 1) { toast("有多层时每层都要有名字"); renderProps(); return; }
+  if (M.floors.some((f, i) => i !== floorIdx && f.name === v)) { toast("层名重复了"); renderProps(); return; }
+  pushUndo();
+  for (const coll of [M.marks, M.routes, M.groups]) for (const it of coll) if ((it.floor || "") === old) it.floor = v;
+  floor().name = v; renderFloors(); scheduleRender();
+  renameSpaceFloor(old, v);
+}
+function addFloor() {
+  const name = prompt("新层的名字（例如 2F、地下室、屋顶）", `${M.floors.length + 1}F`);
+  if (!name) return;
+  const clean = name.replace(/[\s:：@]/g, "");
+  if (!clean || M.floors.some((f) => f.name === clean)) { toast("层名不能为空也不能重复"); return; }
+  pushUndo();
+  if (M.floors.length === 1 && !M.floors[0].name) {
+    M.floors[0].name = "1F" === clean ? "地面层" : "1F";
+    renameSpaceFloor("", M.floors[0].name);
+    for (const coll of [M.marks, M.routes, M.groups]) for (const it of coll) it.floor = M.floors[0].name;
+  }
+  M.floors.push({name: clean, rows: Array.from({length: Hh()}, () => ".".repeat(W()))});
+  floorIdx = M.floors.length - 1; sel = null; renderAll();
+}
+function resize(side, d) {
+  if (d < 0 && ((side === "left" || side === "right") ? W() : Hh()) <= 1) return;
+  pushUndo();
+  const f = floor(), n = f.name;
+  if (side === "left") f.rows = f.rows.map((r) => d > 0 ? "." + r : r.slice(1));
+  if (side === "right") f.rows = f.rows.map((r) => d > 0 ? r + "." : r.slice(0, -1));
+  if (side === "top") { if (d > 0) f.rows.unshift(".".repeat(W())); else f.rows.shift(); }
+  if (side === "bottom") { if (d > 0) f.rows.push(".".repeat(W())); else f.rows.pop(); }
+  const dx = side === "left" ? d : 0, dy = side === "top" ? d : 0;
+  if (dx || dy) shiftFloorItems(n, dx, dy);
+  scheduleRender(); renderProps(); updateStatus();
+}
+function shiftFloorItems(n, dx, dy) {
+  moveEnds(n, dx, dy);
+  for (const m of M.marks) if (m.floor === n) { m.x += dx; m.y += dy; }
+  for (const r of M.routes) if (r.floor === n) r.points = r.points.map((p) => typeof p === "string" ? p : [p[0] + dx, p[1] + dy]);
+  for (const g of M.groups) if (g.floor === n) { g.x1 += dx; g.x2 += dx; g.y1 += dy; g.y2 += dy; }
+}
+
+// ---------------------------------------------------------------- regions
+function flood(x, y) {
+  const ch = at(x, y);
+  if (isEmpty(ch)) return {ch, cells: []};
+  const seen = new Set([x + "," + y]), stack = [[x, y]], cells = [];
+  while (stack.length) {
+    const [cx, cy] = stack.pop(); cells.push([cx, cy]);
+    for (const [nx, ny] of [[cx + 1, cy], [cx - 1, cy], [cx, cy + 1], [cx, cy - 1]]) {
+      const k = nx + "," + ny;
+      if (!seen.has(k) && at(nx, ny) === ch) { seen.add(k); stack.push([nx, ny]); }
+    }
+  }
+  return {ch, cells};
+}
+function regionsOf(ch) {
+  const seen = new Set(), out = [];
+  for (let y = 0; y < Hh(); y++) for (let x = 0; x < W(); x++) {
+    if (rows()[y][x] !== ch || seen.has(x + "," + y)) continue;
+    const r = flood(x, y); r.cells.forEach(([a, b]) => seen.add(a + "," + b)); out.push(r);
+  }
+  return out;
+}
+// Cells left behind when moving/shrinking default to empty '.'.
+// Only if a non-backdrop region is 100% enclosed on every exterior side by one
+// continuous ground/road tile do we restore that backdrop; adjacent rooms/zones/
+// blocks are never expanded into vacated space.
+const BACKDROP_KINDS = new Set(["ground", "road"]);
+const HANDLE_CURSOR = {
+  n: "ns-resize", s: "ns-resize", w: "ew-resize", e: "ew-resize",
+  nw: "nwse-resize", se: "nwse-resize", ne: "nesw-resize", sw: "nesw-resize",
+};
+function regionBounds(cells) {
+  let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
+  for (const [x, y] of cells) {
+    if (x < x1) x1 = x; if (x > x2) x2 = x;
+    if (y < y1) y1 = y; if (y > y2) y2 = y;
+  }
+  return {x1, y1, x2, y2};
+}
+function isPrivateDoor(x, y, roomCh, roomSet) {
+  const c = at(x, y);
+  if (kindOf(c) !== "door") return false;
+  let touchesSelf = false;
+  for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
+    const k = nx + "," + ny;
+    if (roomSet.has(k)) { touchesSelf = true; continue; }
+    const nc = at(nx, ny);
+    if (nc !== roomCh && kindOf(nc) === "room") return false;
+  }
+  return touchesSelf;
+}
+function vacatedFill(cells, set, movedCh) {
+  if (BACKDROP_KINDS.has(kindOf(movedCh))) return ".";
+  let bg = null;
+  for (const [x, y] of cells) {
+    for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
+      if (set.has(nx + "," + ny)) continue;
+      const c = at(nx, ny);
+      if (c === undefined || isEmpty(c) || !BACKDROP_KINDS.has(kindOf(c))) return ".";
+      if (bg === null) bg = c;
+      else if (bg !== c) return ".";
+    }
+  }
+  return bg || ".";
+}
+function moveSetFor(x, y) {
+  const reg = flood(x, y);
+  const set = new Set(reg.cells.map(([a, b]) => a + "," + b));
+  const cells = reg.cells.map(([a, b]) => [a, b, reg.ch]);
+  if (kindOf(reg.ch) === "room") {
+    const roomSet = new Set(set);
+    for (const [cx, cy] of reg.cells) for (const [nx, ny] of [[cx + 1, cy], [cx - 1, cy], [cx, cy + 1], [cx, cy - 1]]) {
+      const k = nx + "," + ny;
+      if (!set.has(k) && isPrivateDoor(nx, ny, reg.ch, roomSet)) { set.add(k); cells.push([nx, ny, at(nx, ny)]); }
+    }
+  }
+  return {cells, set, fill: vacatedFill(cells, set, reg.ch), ch: reg.ch};
+}
+function applyMove(ms, dx, dy) {
+  for (const [x, y] of ms.cells) setCell(x, y, ms.fill);
+  for (const [x, y, c] of ms.cells) setCell(x + dx, y + dy, c);
+  const inSet = (px_, py_) => ms.set.has(Math.floor(px_) + "," + Math.floor(py_));
+  moveEnds(fname(), dx, dy, inSet);
+  for (const m of M.marks) if (onFloor(m) && inSet(m.x, m.y)) { m.x += dx; m.y += dy; }
+  for (const r of M.routes) if (onFloor(r)) r.points = r.points.map((p) => (typeof p !== "string" && inSet(p[0], p[1])) ? [p[0] + dx, p[1] + dy] : p);
+  M.marks.forEach((m) => { if (onFloor(m)) { m.x = Math.max(0, Math.min(W() - 1, m.x)); m.y = Math.max(0, Math.min(Hh() - 1, m.y)); } });
+}
+function resizedBounds(orig, handle, p) {
+  let {x1, y1, x2, y2} = orig;
+  if (handle.includes("w")) x1 = Math.max(0, Math.min(orig.x2, Math.round(p.fx)));
+  if (handle.includes("e")) x2 = Math.max(orig.x1, Math.min(W() - 1, Math.round(p.fx) - 1));
+  if (handle.includes("n")) y1 = Math.max(0, Math.min(orig.y2, Math.round(p.fy)));
+  if (handle.includes("s")) y2 = Math.max(orig.y1, Math.min(Hh() - 1, Math.round(p.fy) - 1));
+  return {x1, y1, x2, y2};
+}
+function computeResizePlan(reg, orig, next) {
+  const origSet = new Set(reg.cells.map(([x, y]) => x + "," + y));
+  const cur = new Set(origSet);
+  // Horizontal crop / edge-extrude (preserves concave cutouts & unrelated blocks)
+  if (next.x1 > orig.x1) { for (const k of [...cur]) { const [x] = k.split(",").map(Number); if (x < next.x1) cur.delete(k); } }
+  if (next.x2 < orig.x2) { for (const k of [...cur]) { const [x] = k.split(",").map(Number); if (x > next.x2) cur.delete(k); } }
+  if (next.x1 < orig.x1) {
+    for (let y = orig.y1; y <= orig.y2; y++) {
+      if (origSet.has(orig.x1 + "," + y)) for (let x = next.x1; x < orig.x1; x++) cur.add(x + "," + y);
+    }
+  }
+  if (next.x2 > orig.x2) {
+    for (let y = orig.y1; y <= orig.y2; y++) {
+      if (origSet.has(orig.x2 + "," + y)) for (let x = orig.x2 + 1; x <= next.x2; x++) cur.add(x + "," + y);
+    }
+  }
+  // Vertical crop / edge-extrude
+  const afterX = new Set(cur);
+  if (next.y1 > orig.y1) { for (const k of [...cur]) { const [, y] = k.split(",").map(Number); if (y < next.y1) cur.delete(k); } }
+  if (next.y2 < orig.y2) { for (const k of [...cur]) { const [, y] = k.split(",").map(Number); if (y > next.y2) cur.delete(k); } }
+  if (next.y1 < orig.y1) {
+    for (let x = next.x1; x <= next.x2; x++) {
+      if (afterX.has(x + "," + orig.y1)) for (let y = next.y1; y < orig.y1; y++) cur.add(x + "," + y);
+    }
+  }
+  if (next.y2 > orig.y2) {
+    for (let x = next.x1; x <= next.x2; x++) {
+      if (afterX.has(x + "," + orig.y2)) for (let y = orig.y2 + 1; y <= next.y2; y++) cur.add(x + "," + y);
+    }
+  }
+  // Handle private doors embedded inside a room's edges so moving an edge keeps doors aligned
+  const fillSet = new Set(origSet);
+  const fillCells = reg.cells.slice();
+  const doorClear = new Set();
+  const doorWrites = [];
+  const doorWriteKeys = new Set();
+  const extraFillRoom = new Set();
+  if (kindOf(reg.ch) === "room" && cur.size > 0) {
+    const wMoved = next.x1 !== orig.x1, eMoved = next.x2 !== orig.x2;
+    const nMoved = next.y1 !== orig.y1, sMoved = next.y2 !== orig.y2;
+    for (let y = orig.y1; y <= orig.y2; y++) {
+      for (let x = orig.x1; x <= orig.x2; x++) {
+        const k = x + "," + y;
+        if (origSet.has(k) || !isPrivateDoor(x, y, reg.ch, origSet)) continue;
+        fillSet.add(k); fillCells.push([x, y]);
+        const onW = x === orig.x1, onE = x === orig.x2, onN = y === orig.y1, onS = y === orig.y2;
+        const tx = (onW && wMoved) ? next.x1 : ((onE && eMoved) ? next.x2 : x);
+        const ty = (onN && nMoved) ? next.y1 : ((onS && sMoved) ? next.y2 : y);
+        const inNewBox = tx >= next.x1 && tx <= next.x2 && ty >= next.y1 && ty <= next.y2;
+        if (tx === x && ty === y) {
+          if (!inNewBox) doorClear.add(k);
+          continue;
+        }
+        doorClear.add(k);
+        // When expanding an edge, backfill the strip between the old door and the new door with room cells
+        if (onW && next.x1 < orig.x1 && ty >= next.y1 && ty <= next.y2) for (let cx = next.x1 + 1; cx <= orig.x1; cx++) extraFillRoom.add(cx + "," + ty);
+        if (onE && next.x2 > orig.x2 && ty >= next.y1 && ty <= next.y2) for (let cx = orig.x2; cx < next.x2; cx++) extraFillRoom.add(cx + "," + ty);
+        if (onN && next.y1 < orig.y1 && tx >= next.x1 && tx <= next.x2) for (let cy = next.y1 + 1; cy <= orig.y1; cy++) extraFillRoom.add(tx + "," + cy);
+        if (onS && next.y2 > orig.y2 && tx >= next.x1 && tx <= next.x2) for (let cy = orig.y2; cy < next.y2; cy++) extraFillRoom.add(tx + "," + cy);
+        if (inNewBox) {
+          // Only move door if its new cell touches at least one remaining room cell and won't erase the last room cell
+          const tk = tx + "," + ty;
+          const touchesCur = [[tx + 1, ty], [tx - 1, ty], [tx, ty + 1], [tx, ty - 1]].some(([ax, ay]) => cur.has(ax + "," + ay) || extraFillRoom.has(ax + "," + ay));
+          const remainingRoom = [...cur, ...extraFillRoom].filter((rk) => rk !== tk && !doorWriteKeys.has(rk)).length;
+          if (touchesCur && remainingRoom > 0) {
+            doorWrites.push([tx, ty, at(x, y)]);
+            doorWriteKeys.add(tk);
+          }
+        }
+      }
+    }
+  }
+  for (const k of extraFillRoom) cur.add(k);
+  const fill = vacatedFill(fillCells, fillSet, reg.ch);
+  const removed = [];
+  for (const k of origSet) if (!cur.has(k) && !doorWriteKeys.has(k)) removed.push(k.split(",").map(Number));
+  for (const k of doorClear) if (!cur.has(k) && !doorWriteKeys.has(k)) removed.push(k.split(",").map(Number));
+  const added = [];
+  for (const k of cur) if (!origSet.has(k) && !doorWriteKeys.has(k)) added.push(k.split(",").map(Number));
+  const nextCells = [];
+  let anchor = null;
+  for (const k of cur) {
+    const pt = k.split(",").map(Number);
+    nextCells.push(pt);
+    if (!anchor && !doorWriteKeys.has(k)) anchor = pt;
+  }
+  return {ch: reg.ch, fill, removed, added, doorWrites, nextCells, anchor};
+}
+function applyResize(plan) {
+  for (const [x, y] of plan.removed) setCell(x, y, plan.fill);
+  for (const [x, y] of plan.added) setCell(x, y, plan.ch);
+  for (const [x, y, dch] of plan.doorWrites) setCell(x, y, dch);
+}
+function deleteSelectedRegion() {
+  if (!sel || sel.type !== "key" || !sel.region) return;
+  const reg = flood(sel.region[0], sel.region[1]);
+  if (!reg.cells.length) return;
+  pushUndo();
+  for (const [x, y] of reg.cells) setCell(x, y, ".");
+  sel = null; renderPanels(); drawOverlay(); scheduleRender();
+}
+function splitRegion([x, y]) {
+  const k = keyOf(at(x, y)); if (!k) return;
+  const ch = freeChar(); if (!ch) { toast("可用的类型用完了"); return; }
+  pushUndo();
+  M.key.push({ch, name: k.name + "（2）", kind: k.kind, color: (colors[k.ch] || "#DDDDDD").toUpperCase()});
+  const height = (M.elevation || []).find(it => it.ch === k.ch && it.floor === fname());
+  if (height) M.elevation.push({...height, ch});
+  for (const [cx, cy] of flood(x, y).cells) setCell(cx, cy, ch);
+  brush = ch; sel = {type: "key", ch, region: [x, y]};
+  scheduleRender(); renderPanels();
+  setTimeout(() => { const e = $("p_name"); if (e) { e.focus(); e.select(); } }, 300);
+}
+function freeChar() {
+  const used = new Set(M.key.map((k) => k.ch));
+  for (const c of KEY_POOL) if (!used.has(c)) return c;
+  return null;
+}
+
+// ---------------------------------------------------------------- pointer
+function evPos(e) {
+  const r = $("ov").getBoundingClientRect();
+  const fm = meta.floors[fname()] || Object.values(meta.floors)[0];
+  const sx = meta.width / r.width;
+  const fx = ((e.clientX - r.left) * sx - fm.ox) / fm.px, fy = ((e.clientY - r.top) * sx - fm.oy) / fm.px;
+  return {fx, fy, x: Math.floor(fx), y: Math.floor(fy)};
+}
+const inGrid = (p) => p.x >= 0 && p.y >= 0 && p.x < W() && p.y < Hh();
+function markAt(p) {
+  let best = -1, bd = 0.62;
+  M.marks.forEach((m, i) => {
+    if (!onFloor(m)) return;
+    const d = Math.hypot(m.x + .5 - p.fx, m.y + .5 - p.fy);
+    if (d < bd) { bd = d; best = i; }
+  });
+  return best;
+}
+function routePointAt(p, onlyIdx) {
+  for (let i = M.routes.length - 1; i >= 0; i--) {
+    if (onlyIdx !== undefined && i !== onlyIdx) continue;
+    const r = M.routes[i]; if (!onFloor(r)) continue;
+    for (let j = 0; j < r.points.length; j++) {
+      const q = r.points[j]; if (typeof q === "string") continue;
+      if (Math.hypot(q[0] + .5 - p.fx, q[1] + .5 - p.fy) < .42) return {ri: i, pi: j};
+    }
+  }
+  return null;
+}
+function groupAt(p) {
+  for (let i = M.groups.length - 1; i >= 0; i--) {
+    const g = M.groups[i]; if (!onFloor(g)) continue;
+    if (Math.hypot(p.fx - (g.x2 + 1), p.fy - (g.y2 + 1)) < .45) return {i, resize: true};
+    const inX = p.fx > g.x1 - .3 && p.fx < g.x2 + 1.3, inY = p.fy > g.y1 - .3 && p.fy < g.y2 + 1.3;
+    const nearEdge = Math.min(Math.abs(p.fx - g.x1), Math.abs(p.fx - (g.x2 + 1)), Math.abs(p.fy - g.y1), Math.abs(p.fy - (g.y2 + 1))) < .3;
+    const onLabel = p.fx > g.x1 && p.fx < g.x1 + Math.max(2, g.name.length * .7) && p.fy > g.y1 && p.fy < g.y1 + .8;
+    if (inX && inY && (nearEdge || onLabel)) return {i, resize: false};
+  }
+  return null;
+}
+function regionHandleAt(p) {
+  if (tool !== "move" || !meta || !sel || sel.type !== "key" || !sel.region) return null;
+  const reg = flood(sel.region[0], sel.region[1]);
+  if (!reg.cells.length) return null;
+  const b = regionBounds(reg.cells);
+  const fm = meta.floors[fname()] || Object.values(meta.floors)[0];
+  const P = fm.px || 28;
+  const L = b.x1, R = b.x2 + 1, T = b.y1, B = b.y2 + 1;
+  const cr = Math.min(0.32, 9 / P);
+  const er = Math.min(0.24, 7 / P);
+  const corners = [["nw", L, T], ["ne", R, T], ["sw", L, B], ["se", R, B]];
+  let best = null, bd = cr;
+  for (const [h, hx, hy] of corners) {
+    const d = Math.hypot(p.fx - hx, p.fy - hy);
+    if (d <= bd) { bd = d; best = h; }
+  }
+  if (best) return {handle: best, reg, bounds: b};
+  const edges = [];
+  if (p.fx >= L - er && p.fx <= R + er) {
+    const dn = Math.abs(p.fy - T), ds = Math.abs(p.fy - B);
+    if (dn <= er) edges.push(["n", dn]);
+    if (ds <= er) edges.push(["s", ds]);
+  }
+  if (p.fy >= T - er && p.fy <= B + er) {
+    const dw = Math.abs(p.fx - L), de = Math.abs(p.fx - R);
+    if (dw <= er) edges.push(["w", dw]);
+    if (de <= er) edges.push(["e", de]);
+  }
+  if (edges.length) {
+    edges.sort((a, b_) => a[1] - b_[1]);
+    return {handle: edges[0][0], reg, bounds: b};
+  }
+  return null;
+}
+function updateCursor(p) {
+  if (tool !== "move") { $("ov").style.cursor = "crosshair"; hoverHandle = null; return; }
+  if (drag) {
+    if (drag.kind === "rresize") $("ov").style.cursor = HANDLE_CURSOR[drag.handle];
+    else if (drag.kind === "gresize") $("ov").style.cursor = "nwse-resize";
+    else $("ov").style.cursor = "grabbing";
+    return;
+  }
+  if (!p) { $("ov").style.cursor = "default"; hoverHandle = null; return; }
+  if (routePointAt(p) || markAt(p) >= 0) { $("ov").style.cursor = "grab"; hoverHandle = null; return; }
+  const rh = regionHandleAt(p);
+  if (rh) { $("ov").style.cursor = HANDLE_CURSOR[rh.handle]; hoverHandle = rh.handle; return; }
+  hoverHandle = null;
+  const g = groupAt(p);
+  if (g) { $("ov").style.cursor = g.resize ? "nwse-resize" : "grab"; return; }
+  if (inGrid(p) && !isEmpty(at(p.x, p.y))) { $("ov").style.cursor = "grab"; return; }
+  $("ov").style.cursor = "default";
+}
+function line(x0, y0, x1, y1, fn) {
+  const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+  let err = dx + dy;
+  for (;;) { fn(x0, y0); if (x0 === x1 && y0 === y1) break; const e2 = 2 * err; if (e2 >= dy) { err += dy; x0 += sx; } if (e2 <= dx) { err += dx; y0 += sy; } }
+}
+const snapPt = (v, e) => e.shiftKey ? Math.round(v * 2 - 1) / 2 : Math.floor(v);
+
+const ov = $("ov");
+ov.addEventListener("contextmenu", (e) => {
+  e.preventDefault();
+  if (tool === "route" && routeIdx >= 0 && M.routes[routeIdx] && M.routes[routeIdx].points.length) {
+    pushUndo(); M.routes[routeIdx].points.pop(); scheduleRender();
+  }
+});
+ov.addEventListener("pointerdown", (e) => {
+  if (!meta || e.button !== 0) return;
+  e.preventDefault();  // keep keyboard focus where select() puts it
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  const p = evPos(e);
+  if (linkPick && inGrid(p)) { pickEnd(p); return; }
+  ov.setPointerCapture(e.pointerId);
+  const start = {p, moved: false};
+  if (tool === "paint" || tool === "erase") {
+    if (tool === "paint" && !brush) { toast("先在左边选一个地块类型"); return; }
+    if (!inGrid(p)) return;
+    drag = {kind: "paint", ch: tool === "erase" ? "." : brush, last: p, before: JSON.stringify(M), changed: false};
+    if (setCell(p.x, p.y, drag.ch)) drag.changed = true;
+    drawOverlay(); scheduleRender(30);
+    return;
+  }
+  if (tool === "rect" || tool === "group") {
+    if (tool === "rect" && !brush) { toast("先在左边选一个地块类型"); return; }
+    drag = {kind: tool, a: clampP(p), b: clampP(p)};
+    drawOverlay(); return;
+  }
+  if (tool === "mark") {
+    const mi = markAt(p);
+    if (mi >= 0) { select({type: "mark", i: mi}); drag = {kind: "mark", i: mi, before: JSON.stringify(M), ...start}; return; }
+    if (!inGrid(p)) return;
+    pushUndo();
+    const id = newMarkId(markKind);
+    M.marks.push({id, kind: markKind, x: p.x, y: p.y, floor: fname(), dir: markKind === "entry" ? "right" : null, label: ""});
+    select({type: "mark", i: M.marks.length - 1, focus: true});
+    scheduleRender(); return;
+  }
+  if (tool === "route") {
+    const hp = routePointAt(p, routeIdx >= 0 ? routeIdx : undefined);
+    if (hp) { routeIdx = hp.ri; drag = {kind: "rpoint", ...hp, before: JSON.stringify(M), ...start}; return; }
+    if (!inGrid(p)) return;
+    pushUndo();
+    if (routeIdx < 0 || !M.routes[routeIdx] || !onFloor(M.routes[routeIdx])) {
+      M.routes.push({name: `动线${M.routes.length + 1}`, dashed: false, color: null, floor: fname(), points: []});
+      routeIdx = M.routes.length - 1;
+    }
+    const mi = markAt(p);
+    M.routes[routeIdx].points.push(mi >= 0 ? M.marks[mi].id : [p.x, p.y]);
+    sel = {type: "route", i: routeIdx};
+    scheduleRender(); return;
+  }
+  // move tool: route handles > marks > selected region resize handles > groups > regions
+  const hp = routePointAt(p);
+  if (hp) { routeIdx = hp.ri; select({type: "route", i: hp.ri}); drag = {kind: "rpoint", ...hp, before: JSON.stringify(M), ...start}; updateCursor(p); return; }
+  const mi = markAt(p);
+  if (mi >= 0) { select({type: "mark", i: mi}); drag = {kind: "mark", i: mi, before: JSON.stringify(M), ...start}; updateCursor(p); return; }
+  const rh = regionHandleAt(p);
+  if (rh) {
+    drag = {kind: "rresize", handle: rh.handle, reg: rh.reg, orig: rh.bounds, next: {...rh.bounds}, ...start};
+    hoverHandle = rh.handle;
+    updateCursor(p); drawOverlay(); return;
+  }
+  const g = groupAt(p);
+  if (g) {
+    select({type: "group", i: g.i});
+    const gg = M.groups[g.i];
+    drag = {kind: g.resize ? "gresize" : "gmove", i: g.i, orig: {...gg}, before: JSON.stringify(M), ...start};
+    updateCursor(p); return;
+  }
+  if (inGrid(p) && !isEmpty(at(p.x, p.y))) {
+    const ms = moveSetFor(p.x, p.y);
+    select({type: "key", ch: ms.ch, region: [p.x, p.y]});
+    drag = {kind: "region", ms, dx: 0, dy: 0, ...start};
+    updateCursor(p); return;
+  }
+  select(null);
+});
+ov.addEventListener("pointermove", (e) => {
+  if (!meta) return;
+  const p = evPos(e);
+  hover = inGrid(p) ? p : null;
+  if (!drag) { updateCursor(p); drawOverlay(); return; }
+  if (Math.abs(p.fx - drag.p?.fx) > .15 || Math.abs(p.fy - drag.p?.fy) > .15) drag.moved = true;
+  if (drag.kind === "paint") {
+    line(drag.last.x, drag.last.y, p.x, p.y, (x, y) => { if (setCell(x, y, drag.ch)) drag.changed = true; });
+    drag.last = p; drawOverlay(); scheduleRender(40);
+  } else if (drag.kind === "rect" || drag.kind === "group") {
+    drag.b = clampP(p); drawOverlay();
+  } else if (drag.kind === "mark") {
+    const m = M.marks[drag.i];
+    m.x = Math.max(0, Math.min(W() - 1, snapPt(p.fx, e))); m.y = Math.max(0, Math.min(Hh() - 1, snapPt(p.fy, e)));
+    drawOverlay(); scheduleRender(60);
+  } else if (drag.kind === "rpoint") {
+    M.routes[drag.ri].points[drag.pi] = [Math.max(0, Math.min(W() - 1, snapPt(p.fx, e))), Math.max(0, Math.min(Hh() - 1, snapPt(p.fy, e)))];
+    drawOverlay(); scheduleRender(60);
+  } else if (drag.kind === "gmove") {
+    const g = M.groups[drag.i], o = drag.orig;
+    const dx = Math.round(p.fx - drag.p.fx), dy = Math.round(p.fy - drag.p.fy);
+    g.x1 = o.x1 + dx; g.x2 = o.x2 + dx; g.y1 = o.y1 + dy; g.y2 = o.y2 + dy;
+    drawOverlay(); scheduleRender(60);
+  } else if (drag.kind === "gresize") {
+    const g = M.groups[drag.i];
+    g.x2 = Math.max(g.x1, Math.min(W() - 1, Math.round(p.fx) - 1)); g.y2 = Math.max(g.y1, Math.min(Hh() - 1, Math.round(p.fy) - 1));
+    drawOverlay(); scheduleRender(60);
+  } else if (drag.kind === "region") {
+    drag.dx = Math.round(p.fx - drag.p.fx); drag.dy = Math.round(p.fy - drag.p.fy);
+    drawOverlay();
+  } else if (drag.kind === "rresize") {
+    drag.next = resizedBounds(drag.orig, drag.handle, p);
+    drawOverlay();
+  }
+});
+ov.addEventListener("pointerup", (e) => {
+  if (!drag) return;
+  const d = drag; drag = null;
+  if (d.kind === "paint") {
+    if (d.changed) { undoStack.push(d.before); redoStack = []; markDirty(); }
+  } else if (d.kind === "rect") {
+    pushUndo();
+    const [x1, x2] = [Math.min(d.a.x, d.b.x), Math.max(d.a.x, d.b.x)], [y1, y2] = [Math.min(d.a.y, d.b.y), Math.max(d.a.y, d.b.y)];
+    for (let y = y1; y <= y2; y++) for (let x = x1; x <= x2; x++) setCell(x, y, brush);
+  } else if (d.kind === "group") {
+    const [x1, x2] = [Math.min(d.a.x, d.b.x), Math.max(d.a.x, d.b.x)], [y1, y2] = [Math.min(d.a.y, d.b.y), Math.max(d.a.y, d.b.y)];
+    pushUndo();
+    M.groups.push({name: `分组${M.groups.length + 1}`, x1, y1, x2, y2, floor: fname()});
+    sel = {type: "group", i: M.groups.length - 1, focus: true};
+  } else if (["mark", "rpoint", "gmove", "gresize"].includes(d.kind)) {
+    if (JSON.stringify(M) !== d.before) { undoStack.push(d.before); redoStack = []; markDirty(); }
+  } else if (d.kind === "region") {
+    if (d.dx || d.dy) {
+      pushUndo(); applyMove(d.ms, d.dx, d.dy);
+      const nx = sel.region[0] + d.dx, ny = sel.region[1] + d.dy;
+      let anchor = (nx >= 0 && ny >= 0 && nx < W() && ny < Hh() && at(nx, ny) === d.ms.ch) ? [nx, ny] : null;
+      if (!anchor) {
+        for (const [cx, cy, cc] of d.ms.cells) {
+          const ax = cx + d.dx, ay = cy + d.dy;
+          if (cc === d.ms.ch && ax >= 0 && ay >= 0 && ax < W() && ay < Hh()) { anchor = [ax, ay]; break; }
+        }
+      }
+      sel = anchor ? {type: "key", ch: d.ms.ch, region: anchor} : null;
+    }
+  } else if (d.kind === "rresize") {
+    if (d.next.x1 !== d.orig.x1 || d.next.y1 !== d.orig.y1 || d.next.x2 !== d.orig.x2 || d.next.y2 !== d.orig.y2) {
+      const plan = computeResizePlan(d.reg, d.orig, d.next);
+      if (plan.nextCells.length && plan.anchor) {
+        pushUndo(); applyResize(plan);
+        sel = {type: "key", ch: plan.ch, region: plan.anchor};
+      } else {
+        toast("地块至少要保留 1 格");
+      }
+    }
+  }
+  updateCursor(meta ? evPos(e) : null);
+  renderPanels(); drawOverlay(); scheduleRender();
+});
+ov.addEventListener("pointerleave", () => { hover = null; hoverHandle = null; if (!drag) { updateCursor(null); drawOverlay(); } });
+function clampP(p) { return {x: Math.max(0, Math.min(W() - 1, p.x)), y: Math.max(0, Math.min(Hh() - 1, p.y))}; }
+function newMarkId(kind) {
+  const ids = new Set(M.marks.map((m) => m.id));
+  if (kind === "note") { let n = 1; while (ids.has(String(n))) n++; return String(n); }
+  let n = 1; const pre = MARK_PREFIX[kind] || "m";
+  while (ids.has(pre + n)) n++;
+  return pre + n;
+}
+
+// ---------------------------------------------------------------- overlay
+function drawOverlay() {
+  const svg = $("ov");
+  svg.innerHTML = "";
+  if (!meta) return;
+  const fm = meta.floors[fname()] || Object.values(meta.floors)[0];
+  const P = fm.px, X = (x) => fm.ox + x * P, Y = (y) => fm.oy + y * P;
+  const box = (x, y, w, h, attrs) => el("rect", {x: X(x), y: Y(y), width: w * P, height: h * P, ...attrs}, svg);
+  if (hover && !drag && tool !== "move") box(hover.x, hover.y, 1, 1, {fill: "none", stroke: "#2f6fb0", "stroke-width": 1.5});
+  if (hover && !drag && tool === "paint" && brush) box(hover.x, hover.y, 1, 1, {fill: colors[brush] || "#ccc", opacity: .55});
+  // selection
+  if (sel && sel.type === "key" && sel.region && !(drag && (drag.kind === "region" || drag.kind === "rresize"))) {
+    const reg = flood(sel.region[0], sel.region[1]);
+    if (reg.cells.length) {
+      outline(svg, reg.cells, X, Y, P, "#2f6fb0");
+      if (tool === "move") {
+        const b = regionBounds(reg.cells);
+        const isRect = reg.cells.length === (b.x2 - b.x1 + 1) * (b.y2 - b.y1 + 1);
+        if (!isRect) box(b.x1, b.y1, b.x2 - b.x1 + 1, b.y2 - b.y1 + 1, {fill: "none", stroke: "#2f6fb0", "stroke-width": 1, "stroke-dasharray": "4 3", opacity: .55});
+        drawRegionHandles(svg, b, X, Y, P, hoverHandle);
+      }
+    }
+  }
+  if (sel && sel.type === "mark" && M.marks[sel.i] && onFloor(M.marks[sel.i])) {
+    const m = M.marks[sel.i];
+    el("circle", {cx: X(m.x + .5), cy: Y(m.y + .5), r: Math.max(11, P * .55), fill: "none", stroke: "#2f6fb0", "stroke-width": 2, "stroke-dasharray": "4 3"}, svg);
+  }
+  if (sel && sel.type === "group" && M.groups[sel.i] && onFloor(M.groups[sel.i])) {
+    const g = M.groups[sel.i];
+    box(g.x1, g.y1, g.x2 - g.x1 + 1, g.y2 - g.y1 + 1, {fill: "#2f6fb0", "fill-opacity": .06, stroke: "#2f6fb0", "stroke-width": 2});
+  }
+  // group resize handles (move tool)
+  if (tool === "move") for (const g of M.groups) if (onFloor(g)) el("circle", {cx: X(g.x2 + 1), cy: Y(g.y2 + 1), r: 5, fill: "#fff", stroke: "#5a564e", "stroke-width": 1.5}, svg);
+  // route handles
+  M.routes.forEach((r, i) => {
+    if (!onFloor(r)) return;
+    const show = tool === "route" ? (i === routeIdx) : (tool === "move" && sel && sel.type === "route" && sel.i === i);
+    if (!show) return;
+    const c = routeColors[i] || "#d85a30";
+    r.points.forEach((q, j) => {
+      const pos = markPos(q); if (!pos) return;
+      el("circle", {cx: X(pos[0] + .5), cy: Y(pos[1] + .5), r: typeof q === "string" ? 8 : 5.5, fill: typeof q === "string" ? "none" : "#fff", stroke: c, "stroke-width": 2}, svg);
+      if (j === r.points.length - 1 && tool === "route" && hover) {
+        el("line", {x1: X(pos[0] + .5), y1: Y(pos[1] + .5), x2: X(hover.x + .5), y2: Y(hover.y + .5), stroke: c, "stroke-width": 2, "stroke-dasharray": "4 4", opacity: .7}, svg);
+      }
+    });
+  });
+  if (!drag) return;
+  if (drag.kind === "rect" || drag.kind === "group") {
+    const x1 = Math.min(drag.a.x, drag.b.x), y1 = Math.min(drag.a.y, drag.b.y);
+    const w = Math.abs(drag.a.x - drag.b.x) + 1, h = Math.abs(drag.a.y - drag.b.y) + 1;
+    box(x1, y1, w, h, drag.kind === "rect"
+      ? {fill: colors[brush] || "#ccc", opacity: .6, stroke: "#2f6fb0", "stroke-width": 1.5}
+      : {fill: "none", stroke: "#5a564e", "stroke-width": 1.5, "stroke-dasharray": "7 4"});
+    const t = el("text", {x: X(x1) + 4, y: Y(y1) - 4, "font-size": 12, fill: "#2f6fb0"}, svg);
+    t.textContent = `${w}×${h}`;
+  }
+  if (drag.kind === "region") {
+    for (const [x, y, c] of drag.ms.cells) box(x + drag.dx, y + drag.dy, 1, 1, {fill: colors[c] || "#ccc", opacity: .75});
+    outline(svg, drag.ms.cells.map(([x, y]) => [x + drag.dx, y + drag.dy]), X, Y, P, "#2f6fb0");
+  }
+  if (drag.kind === "rresize") {
+    const plan = computeResizePlan(drag.reg, drag.orig, drag.next);
+    for (const [x, y] of plan.removed) box(x, y, 1, 1, {fill: "#d94a3d", opacity: .24});
+    for (const [x, y] of plan.added) box(x, y, 1, 1, {fill: colors[plan.ch] || "#ccc", opacity: .65});
+    for (const [x, y, dch] of plan.doorWrites) box(x, y, 1, 1, {fill: colors[dch] || "#f3e0b8", opacity: .75});
+    if (plan.nextCells.length) outline(svg, plan.nextCells, X, Y, P, "#2f6fb0");
+    const nb = drag.next;
+    const isRect = plan.nextCells.length === (nb.x2 - nb.x1 + 1) * (nb.y2 - nb.y1 + 1);
+    if (!isRect) box(nb.x1, nb.y1, nb.x2 - nb.x1 + 1, nb.y2 - nb.y1 + 1, {fill: "none", stroke: "#2f6fb0", "stroke-width": 1, "stroke-dasharray": "4 3", opacity: .55});
+    drawRegionHandles(svg, nb, X, Y, P, drag.handle);
+    const w = nb.x2 - nb.x1 + 1, h = nb.y2 - nb.y1 + 1;
+    const t = el("text", {x: X(nb.x1) + 4, y: Math.max(12, Y(nb.y1) - 5), "font-size": 12, "font-weight": 600, fill: "#2f6fb0"}, svg);
+    t.textContent = `${w}×${h}`;
+  }
+}
+function drawRegionHandles(svg, b, X, Y, P, active) {
+  const x1 = X(b.x1), x2 = X(b.x2 + 1), y1 = Y(b.y1), y2 = Y(b.y2 + 1);
+  const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+  const wPx = x2 - x1, hPx = y2 - y1;
+  const style = (h) => active === h
+    ? {fill: "#2f6fb0", stroke: "#fff", "stroke-width": 1.6}
+    : {fill: "#fff", stroke: "#2f6fb0", "stroke-width": 1.6};
+  // Edge midpoint bars
+  const hw = Math.max(4, Math.min(14, wPx - 14)), hh = Math.max(4, Math.min(14, hPx - 14));
+  if (wPx >= 14) {
+    el("rect", {x: mx - hw / 2, y: y1 - 2.5, width: hw, height: 5, rx: 2, ...style("n")}, svg);
+    el("rect", {x: mx - hw / 2, y: y2 - 2.5, width: hw, height: 5, rx: 2, ...style("s")}, svg);
+  }
+  if (hPx >= 14) {
+    el("rect", {x: x1 - 2.5, y: my - hh / 2, width: 5, height: hh, rx: 2, ...style("w")}, svg);
+    el("rect", {x: x2 - 2.5, y: my - hh / 2, width: 5, height: hh, rx: 2, ...style("e")}, svg);
+  }
+  // Corner squares
+  const cs = 7;
+  for (const [h, cx, cy] of [["nw", x1, y1], ["ne", x2, y1], ["sw", x1, y2], ["se", x2, y2]]) {
+    el("rect", {x: cx - cs / 2, y: cy - cs / 2, width: cs, height: cs, rx: 1.5, ...style(h)}, svg);
+  }
+}
+function outline(svg, cells, X, Y, P, color) {
+  const set = new Set(cells.map(([x, y]) => x + "," + y));
+  let d = "";
+  for (const [x, y] of cells) {
+    if (!set.has(x + "," + (y - 1))) d += `M${X(x)} ${Y(y)}H${X(x + 1)}`;
+    if (!set.has(x + "," + (y + 1))) d += `M${X(x)} ${Y(y + 1)}H${X(x + 1)}`;
+    if (!set.has((x - 1) + "," + y)) d += `M${X(x)} ${Y(y)}V${Y(y + 1)}`;
+    if (!set.has((x + 1) + "," + y)) d += `M${X(x + 1)} ${Y(y)}V${Y(y + 1)}`;
+  }
+  el("path", {d, stroke: color, "stroke-width": 2.5, fill: "none", "stroke-linecap": "square"}, svg);
+}
+
+// ---------------------------------------------------------------- misc actions
+function deleteSelection() {
+  if (!sel) return;
+  if (sel.type === "mark") {
+    const mk = M.marks[sel.i];
+    const used = M.routes.some((r) => r.points.includes(mk.id));
+    if (used && !confirm("有动线经过这个标记，删掉后动线会少这个点。继续？")) return;
+    pushUndo();
+    for (const r of M.routes) r.points = r.points.filter((p) => p !== mk.id);
+    M.marks.splice(sel.i, 1);
+  } else if (sel.type === "route") {
+    pushUndo(); M.routes.splice(sel.i, 1); routeIdx = -1;
+  } else if (sel.type === "group") {
+    pushUndo(); M.groups.splice(sel.i, 1);
+  } else if (sel.type === "key" && sel.region) {
+    deleteSelectedRegion(); return;
+  } else return;
+  sel = null; renderPanels(); drawOverlay(); scheduleRender();
+}
+$("addkey").onclick = () => {
+  const ch = freeChar(); if (!ch) { toast("可用的类型用完了"); return; }
+  pushUndo();
+  const rooms = M.key.filter((k) => k.kind === "room").length;
+  M.key.push({ch, name: "新房间", kind: "room", color: S.roomPalette[rooms % S.roomPalette.length]});
+  brush = ch; setTool("paint"); sel = {type: "key", ch};
+  scheduleRender(); renderPanels();
+  setTimeout(() => { const e = $("p_name"); if (e) { e.focus(); e.select(); } }, 50);
+};
+$("addroute").onclick = () => {
+  pushUndo();
+  M.routes.push({name: `动线${M.routes.length + 1}`, dashed: false, color: null, floor: fname(), points: []});
+  routeIdx = M.routes.length - 1; setTool("route"); sel = {type: "route", i: routeIdx, focus: true};
+  renderPanels(); toast("在地图上点几下画出动线");
+};
+$("title").oninput = (e) => { snap(); M.title = e.target.value; };
+$("cell").oninput = (e) => { snap(); M.cell = e.target.value.trim(); refreshSpace(180); };
+$("undo").onclick = undo; $("redo").onclick = redo; $("save").onclick = save;
+$("zoomin").onclick = () => { px = Math.min(60, px + 4); scheduleRender(); };
+$("zoomout").onclick = () => { px = Math.max(8, px - 4); scheduleRender(); };
+$("full").onclick = async () => {
+  const r = await api("/api/render", {model: M, chrome: true});
+  $("mbox").innerHTML = r.svg; $("modal").style.display = "block";
+};
+$("mclose").onclick = () => $("modal").style.display = "none";
+$("modal").onclick = (e) => { if (e.target.id === "modal") $("modal").style.display = "none"; };
+document.addEventListener("keydown", (e) => {
+  if (document.querySelector("dialog[open]")) return;
+  if (linkPick && e.key === "Escape") { linkPick=null; setTool("move"); return; }
+  const typing = ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName);
+  const k = e.key.toLowerCase();
+  if ((e.ctrlKey || e.metaKey) && k === "s") { e.preventDefault(); save(); return; }
+  if (typing) { if (e.key === "Escape") document.activeElement.blur(); return; }
+  if ((e.ctrlKey || e.metaKey) && k === "z") { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+  if ((e.ctrlKey || e.metaKey) && k === "y") { e.preventDefault(); redo(); return; }
+  if (e.key === "Delete" || e.key === "Backspace") { deleteSelection(); return; }
+  if (e.key === "Escape") { if (drag) { if (drag.before) M = JSON.parse(drag.before); drag = null; updateCursor(null); scheduleRender(); } $("modal").style.display = "none"; select(null); return; }
+  const t = TOOLS.find(([, , key]) => key.toLowerCase() === k);
+  if (t && !e.ctrlKey && !e.metaKey && !e.altKey) setTool(t[0]);
+});
+window.addEventListener("beforeunload", (e) => { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
+
+</script>
+<script src="/walk.js"></script>
+<script src="/viewport.js"></script>
+<script src="/bookmarks.js"></script>
+<script src="/space.js"></script>
+</body>
+</html>
